@@ -1,36 +1,102 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KLICL CAMS – Computerized Asset Management System
+
+A modern web-based asset management system designed to improve organizational asset tracking, accountability, maintenance and lifecycle management.
+
+**Project Status:** 🚧 Currently Under Development
+
+## Overview
+
+KLICL CAMS is a business-oriented asset management application being developed to help organizations manage their assets through a centralized digital platform.
+
+The system aims to improve asset visibility, accountability and control by supporting asset registration, assignment, movement tracking, maintenance and financial management.
+
+## Key Features
+
+- **Asset Registration:** Centralized registration and management of organizational assets.
+- **QR Code Identification:** QR-code-based asset identification and information access.
+- **Asset Assignment:** Tracking assets assigned to employees and departments.
+- **Movement Tracking:** Recording and monitoring asset movements.
+- **Approval Workflow:** Maker-checker process for reviewing asset registrations.
+- **Maintenance Management:** Tracking asset maintenance activities and conditions.
+- **Depreciation Management:** Supporting asset depreciation calculations and records.
+- **Disposal Management:** Managing asset disposal records and approval processes.
+- **Role-Based Access Control:** Managing system access according to user responsibilities.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Next.js | Full-stack web application framework |
+| React | User interface development |
+| TypeScript | Type-safe application development |
+| PostgreSQL | Relational database |
+| Prisma ORM | Database access and management |
+| Tailwind CSS | User interface styling |
+
+## Project Structure
+
+```text
+klicl-cams/
+├── public/
+├── src/
+│   └── app/
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+└── README.md
+```
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js
+- npm
+- PostgreSQL
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/saviztechnology/klicl-cams.git
+```
+
+Navigate to the project directory:
+
+```bash
+cd klicl-cams
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Configure your environment variables in a local `.env` file according to the project's database configuration.
+
+Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Development Status
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+This project is actively under development. Features and functionality are being implemented and improved progressively.
 
-## Learn More
+## Developer
 
-To learn more about Next.js, take a look at the following resources:
+**Thobias John Mabula**
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Full Stack Developer | IT Professional
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- GitHub: [@saviztechnology](https://github.com/saviztechnology)
+- Location: Moshi, Tanzania
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+*Built with Next.js, React, TypeScript and PostgreSQL.*
