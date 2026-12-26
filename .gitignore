@@ -39,3 +39,25 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/src/generated/prisma
+
+# Private database backups
+/database-backup/
+
+# Temporary backup files
+*.backup
+
+# Local AI editor configuration
+/.agents/
+/.claude/
+/.windsurf/
+
+# Local deployment and troubleshooting backups
+/backup-*/
+
+# Backup files
+*.bak
+/prisma/*.backup.prisma
+
+/prisma/schema.backup*.prisma

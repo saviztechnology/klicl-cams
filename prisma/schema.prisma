@@ -1,0 +1,982 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ================================
+// SYSTEM ROLES
+// ================================
+
+enum UserRole {
+  SYSTEM_ADMIN
+  MANAGING_DIRECTOR
+
+  HEAD_OF_ICT
+  HCAM
+  HEAD_OF_MAINTENANCE_SERVICE
+
+  HEAD_OF_FINANCE
+  FINANCE_OFFICER
+
+  SUBORDINATE
+}
+
+// ================================
+// ASSET ENUMS
+// ================================
+
+enum AssetStatus {
+  AVAILABLE
+  ASSIGNED
+  UNDER_MAINTENANCE
+  DISPOSED
+  LOST
+}
+
+enum AssetCondition {
+  NEW
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum LocationType {
+  SITE
+  BUILDING
+  FLOOR
+  ROOM
+  DEPARTMENT_AREA
+  PRODUCTION_AREA
+  STORE
+  OTHER
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  RETURNED
+}
+
+enum AssetTrackingMethod {
+  INDIVIDUAL
+  QUANTITY
+}
+
+enum MaintenanceType {
+  PREVENTIVE
+  CORRECTIVE
+  EMERGENCY
+}
+
+enum MaintenanceProviderType {
+  INTERNAL
+  EXTERNAL
+}
+
+enum MaintenanceStatus {
+  REPORTED
+  REJECTED
+  IN_PROGRESS
+  COMPLETION_SUBMITTED
+  COMPLETED
+  CANCELLED
+}
+
+// ================================
+// APPROVAL ENUMS
+// ================================
+
+enum RegistrationApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+}
+
+enum DisposalApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  HEAD_APPROVED
+  HEAD_REJECTED
+  MD_APPROVED
+  MD_REJECTED
+}
+
+enum AssetMovementStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ================================
+// FINANCE & DEPRECIATION ENUMS
+// ================================
+
+enum DepreciationMethod {
+  STRAIGHT_LINE
+}
+
+enum DepreciationBatchSource {
+  MANUAL_BULK
+  EXCEL_IMPORT
+}
+
+enum DepreciationBatchStatus {
+  COMPLETED
+  PARTIALLY_COMPLETED
+  FAILED
+}
+
+// ================================
+// STOCKTAKING ENUMS
+// ================================
+
+enum StocktakingStatus {
+  DRAFT
+  ACTIVE
+  UNDER_REVIEW
+  RECONCILIATION
+  COMPLETED
+  CANCELLED
+}
+
+enum StocktakingVerificationStatus {
+  VERIFIED
+  MISSING
+  CONDITION_MISMATCH
+  LOCATION_MISMATCH
+  DETAILS_MISMATCH
+  NOT_IN_REGISTER
+  EXCLUDED
+}
+
+enum StocktakingReviewDecision {
+  CONFIRMED
+  RETURNED
+  DISPUTED
+}
+
+enum StocktakingReconciliationStatus {
+  APPLIED
+  REJECTED
+  NOT_REGISTERED_PENDING
+}
+
+// ================================
+// USER MANAGEMENT
+// ================================
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  fullName     String
+  role         UserRole
+  isActive     Boolean  @default(true)
+
+  // Optional link to employee record
+  employeeId String?   @unique
+  employee   Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  // Head Custodian and subordinate hierarchy
+  managerId    String?
+  manager      User?   @relation("CustodianTeam", fields: [managerId], references: [id], onDelete: SetNull)
+  subordinates User[]  @relation("CustodianTeam")
+
+  // Categories managed by this Head Custodian
+  managedCategories AssetCategory[] @relation("CategoryCustodian")
+
+  // Asset registration workflow
+  submittedRegistrations       AssetRegistrationRequest[] @relation("RegistrationSubmitter")
+  reviewedRegistrations        AssetRegistrationRequest[] @relation("RegistrationReviewer")
+  submittedRegistrationBatches AssetRegistrationBatch[]   @relation("RegistrationBatchSubmitter")
+
+  // Disposal workflow
+  submittedDisposals  AssetDisposalRequest[] @relation("DisposalSubmitter")
+  reviewedDisposals   AssetDisposalRequest[] @relation("DisposalReviewer")
+  mdReviewedDisposals AssetDisposalRequest[] @relation("DisposalMDReviewer")
+
+  // Asset movement workflow
+  submittedMovements AssetMovement[] @relation("MovementSubmitter")
+  reviewedMovements  AssetMovement[] @relation("MovementReviewer")
+
+  // User audit history
+  auditLogs AuditLog[] @relation("UserAuditLogs")
+
+  // Stocktaking workflow
+  createdStocktakingExercises StocktakingExercise[]   @relation("StocktakingCreator")
+  stocktakingAssignments      StocktakingAssignment[] @relation("StocktakingInspector")
+  stocktakingReviews          StocktakingReview[]     @relation("StocktakingReviewer")
+
+  stocktakingReconciliations StocktakingReconciliation[] @relation("StocktakingReconciliationApprover")
+
+  // Maintenance workflow relations
+  submittedMaintenances           Maintenance[] @relation("MaintenanceSubmitter")
+  reviewedMaintenances            Maintenance[] @relation("MaintenanceReviewer")
+  completionSubmittedMaintenances Maintenance[] @relation("MaintenanceCompletionSubmitter")
+  returnedToServiceMaintenances   Maintenance[] @relation("MaintenanceReturnReviewer")
+  completionReviewedMaintenances  Maintenance[] @relation("MaintenanceCompletionReviewer")
+
+  // Finance and depreciation batch history
+  depreciationBatches DepreciationBatch[] @relation("DepreciationBatchCreator")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+  @@index([managerId])
+  @@index([isActive])
+}
+
+// ================================
+// DEPARTMENTS
+// ================================
+
+model Department {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  code        String  @unique
+  description String?
+
+  employees            Employee[]
+  assets               Asset[]
+  registrationRequests AssetRegistrationRequest[]
+
+  movementsFrom AssetMovement[] @relation("MovementFromDepartment")
+  movementsTo   AssetMovement[] @relation("MovementToDepartment")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ================================
+// EMPLOYEES
+// ================================
+
+model Employee {
+  id         String  @id @default(cuid())
+  employeeNo String  @unique
+  fullName   String
+  email      String? @unique
+  phone      String?
+  jobTitle   String?
+  isActive   Boolean @default(true)
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  // Optional login account
+  user User?
+
+  assignmentsReceived AssetAssignment[] @relation("AssignedTo")
+  assignmentsIssued   AssetAssignment[] @relation("IssuedBy")
+  auditLogs           AuditLog[]
+
+  // Employee selected during asset registration
+  registrationAssignments AssetRegistrationRequest[] @relation("RegistrationAssignedTo")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fullName])
+  @@index([departmentId])
+}
+
+// ================================
+// LOCATIONS
+// ================================
+
+model Location {
+  id          String       @id @default(cuid())
+  name        String
+  code        String?      @unique
+  type        LocationType @default(OTHER)
+  description String?
+  isActive    Boolean      @default(true)
+
+  parentId String?
+  parent   Location?  @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Location[] @relation("LocationHierarchy")
+
+  assets               Asset[]
+  registrationRequests AssetRegistrationRequest[]
+
+  movementsFrom AssetMovement[] @relation("MovementFromLocation")
+  movementsTo   AssetMovement[] @relation("MovementToLocation")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([parentId])
+}
+
+// ================================
+// ASSET CATEGORIES
+// ================================
+
+model AssetCategory {
+  id          String  @id @default(cuid())
+  name        String
+  code        String  @unique
+  description String?
+  isActive    Boolean @default(true)
+
+  parentId String?
+  parent   AssetCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children AssetCategory[] @relation("CategoryHierarchy")
+
+  // One category belongs to at most one Head Custodian
+  headCustodianId String?
+  headCustodian   User?   @relation("CategoryCustodian", fields: [headCustodianId], references: [id], onDelete: Restrict)
+
+  assets               Asset[]
+  registrationRequests AssetRegistrationRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([parentId])
+  @@index([headCustodianId])
+}
+
+// ================================
+// OFFICIAL ASSET REGISTER
+// ================================
+
+model Asset {
+  id          String  @id @default(cuid())
+  assetCode   String  @unique
+  name        String
+  description String?
+
+  manufacturer String?
+  model        String?
+  serialNumber String? @unique
+
+  // Original purchase information
+  purchaseDate  DateTime?
+  purchasePrice Decimal?  @db.Decimal(18, 2)
+  currency      String    @default("TZS")
+  warrantyUntil DateTime?
+
+  // Finance and depreciation settings
+  availableForUseDate DateTime?
+  usefulLifeMonths    Int?
+  residualValue       Decimal?            @db.Decimal(18, 2)
+  depreciationMethod  DepreciationMethod?
+
+  // Date asset was officially disposed
+  disposedAt DateTime?
+
+  status    AssetStatus    @default(AVAILABLE)
+  condition AssetCondition @default(GOOD)
+
+  // Asset tracking configuration
+  trackingMethod AssetTrackingMethod @default(INDIVIDUAL)
+  quantity       Int                 @default(1)
+
+  categoryId String
+  category   AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  locationId String?
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  assignments AssetAssignment[]
+  maintenance Maintenance[]
+  movements   AssetMovement[]
+
+  // Depreciation history
+  depreciationRecords AssetDepreciationRecord[]
+
+  // Optional link to approved registration request
+  registrationRequest AssetRegistrationRequest? @relation("ApprovedAsset")
+
+  disposalRequests AssetDisposalRequest[]
+
+  // Stocktaking verification history
+  stocktakingVerifications   StocktakingVerification[]
+  stocktakingReconciliations StocktakingReconciliation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([status])
+  @@index([categoryId])
+  @@index([departmentId])
+  @@index([locationId])
+  @@index([availableForUseDate])
+}
+
+// ================================
+// ASSET REGISTRATION BATCH
+// ================================
+
+model AssetRegistrationBatch {
+  id String @id @default(cuid())
+
+  submittedById String
+  submittedBy   User   @relation("RegistrationBatchSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+
+  requests AssetRegistrationRequest[]
+
+  submittedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([submittedById])
+  @@index([submittedAt])
+}
+
+// ================================
+// ASSET REGISTRATION REQUESTS
+// ================================
+
+model AssetRegistrationRequest {
+  id String @id @default(cuid())
+
+  proposedAssetCode String?
+  name              String
+  description       String?
+
+  manufacturer String?
+  model        String?
+  serialNumber String?
+
+  purchaseDate  DateTime?
+  purchasePrice Decimal?  @db.Decimal(18, 2)
+  currency      String    @default("TZS")
+  warrantyUntil DateTime?
+
+  condition AssetCondition @default(GOOD)
+
+  // Asset tracking configuration
+  trackingMethod AssetTrackingMethod @default(INDIVIDUAL)
+  quantity       Int                 @default(1)
+
+ // Optional manual employee assignment, applied after approval
+assignedToName       String?
+assignedToEmployeeNo String?
+
+// Legacy Employee database relationship
+assignedToEmployeeId String?
+assignedToEmployee   Employee? @relation("RegistrationAssignedTo", fields: [assignedToEmployeeId], references: [id], onDelete: Restrict)
+  categoryId String
+  category   AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  locationId String?
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  batchId String?
+  batch   AssetRegistrationBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  submittedById String
+  submittedBy   User   @relation("RegistrationSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+
+  reviewedById String?
+  reviewedBy   User?   @relation("RegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  approvalStatus RegistrationApprovalStatus @default(PENDING)
+  reviewNotes    String?
+  submittedAt    DateTime                   @default(now())
+  reviewedAt     DateTime?
+
+  approvedAssetId String? @unique
+  approvedAsset   Asset?  @relation("ApprovedAsset", fields: [approvedAssetId], references: [id], onDelete: SetNull)
+
+  // One-to-one link to Stocktaking verification.
+  // A verification can generate only one registration request.
+  stocktakingVerificationId String?                  @unique
+  stocktakingVerification   StocktakingVerification? @relation("StocktakingRegistrationRequest", fields: [stocktakingVerificationId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([approvalStatus])
+  @@index([categoryId])
+  @@index([submittedById])
+  @@index([reviewedById])
+  @@index([batchId])
+  @@index([assignedToEmployeeId])
+}
+
+// ================================
+// ASSET ASSIGNMENTS
+// ================================
+
+model AssetAssignment {
+  id String @id @default(cuid())
+
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  // Existing Employee database assignment (optional for new manual records)
+assignedToId String?
+assignedTo   Employee? @relation("AssignedTo", fields: [assignedToId], references: [id], onDelete: Restrict)
+
+// Manual employee details
+assignedToName       String?
+assignedToEmployeeNo String?
+  issuedById String?
+  issuedBy   Employee? @relation("IssuedBy", fields: [issuedById], references: [id], onDelete: SetNull)
+
+  assignedAt      DateTime         @default(now())
+  returnedAt      DateTime?
+  status          AssignmentStatus @default(ACTIVE)
+  notes           String?
+  returnCondition AssetCondition?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([assignedToId])
+  @@index([status])
+}
+
+// ================================
+// MAINTENANCE
+// ================================
+
+model Maintenance {
+  id String @id @default(cuid())
+
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  title       String
+  description String?
+  type        MaintenanceType
+  status      MaintenanceStatus @default(REPORTED)
+
+  // Initial maintenance request
+  submittedById String
+  submittedBy   User   @relation("MaintenanceSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+
+  reportedAt DateTime @default(now())
+
+  // Initial review by responsible Head Custodian
+  reviewedById String?
+  reviewedBy   User?     @relation("MaintenanceReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNotes  String?
+
+  startedAt DateTime?
+
+  // Completion report submitted by the original requester
+  completionDescription String?
+  completionSubmittedAt DateTime?
+
+  completionSubmittedById String?
+  completionSubmittedBy   User?   @relation("MaintenanceCompletionSubmitter", fields: [completionSubmittedById], references: [id], onDelete: SetNull)
+
+  // Head Custodian completion review
+  completionReviewedById String?
+  completionReviewedBy   User?   @relation("MaintenanceCompletionReviewer", fields: [completionReviewedById], references: [id], onDelete: SetNull)
+
+  completionReviewedAt  DateTime?
+  completionReviewNotes String?
+
+  providerType   MaintenanceProviderType?
+  technicianName String?
+  serviceCompany String?
+
+  // Legacy field - retained for existing records
+  serviceProvider String?
+
+  cost     Decimal? @db.Decimal(18, 2)
+  currency String   @default("TZS")
+
+  // Final review before returning the asset to service
+  returnReviewedById String?
+  returnReviewedBy   User?   @relation("MaintenanceReturnReviewer", fields: [returnReviewedById], references: [id], onDelete: SetNull)
+
+  returnedToServiceAt  DateTime?
+  returnToServiceNotes String?
+  completedAt          DateTime?
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([status])
+  @@index([submittedById])
+  @@index([reviewedById])
+  @@index([completionSubmittedById])
+  @@index([returnReviewedById])
+  @@index([completionReviewedById])
+}
+
+// ================================
+// ASSET DISPOSAL REQUESTS
+// ================================
+
+model AssetDisposalRequest {
+  id String @id @default(cuid())
+
+  // Asset being proposed for disposal
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  // Reason for disposal
+  reason String
+
+  // Subordinate who submitted the request
+  submittedById String
+  submittedBy   User   @relation("DisposalSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+
+  // Head Custodian review
+  reviewedById String?
+  reviewedBy   User?   @relation("DisposalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  reviewNotes String?
+  reviewedAt  DateTime?
+
+  // Managing Director final review
+  mdReviewedById String?
+  mdReviewedBy   User?   @relation("DisposalMDReviewer", fields: [mdReviewedById], references: [id], onDelete: SetNull)
+
+  mdReviewNotes String?
+  mdReviewedAt  DateTime?
+
+  // Approval workflow status
+  approvalStatus DisposalApprovalStatus @default(PENDING)
+
+  submittedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([approvalStatus])
+  @@index([submittedById])
+  @@index([reviewedById])
+  @@index([mdReviewedById])
+}
+
+// ================================
+// AUDIT LOG
+// ================================
+
+model AuditLog {
+  id String @id @default(cuid())
+
+  action      String
+  entity      String
+  entityId    String?
+  description String?
+
+  // Existing employee audit relationship
+  performedById String?
+  performedBy   Employee? @relation(fields: [performedById], references: [id], onDelete: SetNull)
+
+  // User account audit relationship
+  performedByUserId String?
+  performedByUser   User?   @relation("UserAuditLogs", fields: [performedByUserId], references: [id], onDelete: SetNull)
+
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([performedById])
+  @@index([performedByUserId])
+  @@index([createdAt])
+}
+
+// ================================
+// ASSET MOVEMENT
+// ================================
+
+model AssetMovement {
+  id String @id @default(cuid())
+
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  fromDepartmentId String?
+  fromDepartment   Department? @relation("MovementFromDepartment", fields: [fromDepartmentId], references: [id], onDelete: Restrict)
+
+  toDepartmentId String?
+  toDepartment   Department? @relation("MovementToDepartment", fields: [toDepartmentId], references: [id], onDelete: Restrict)
+
+  fromLocationId String?
+  fromLocation   Location? @relation("MovementFromLocation", fields: [fromLocationId], references: [id], onDelete: Restrict)
+
+  toLocationId String?
+  toLocation   Location? @relation("MovementToLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+
+  requestedById String
+  requestedBy   User   @relation("MovementSubmitter", fields: [requestedById], references: [id], onDelete: Restrict)
+
+  reviewedById String?
+  reviewedBy   User?   @relation("MovementReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  status AssetMovementStatus @default(PENDING)
+
+  requestNotes String?
+  reviewNotes  String?
+
+  requestedAt DateTime  @default(now())
+  reviewedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([status])
+  @@index([requestedById])
+  @@index([reviewedById])
+  @@index([fromDepartmentId])
+  @@index([toDepartmentId])
+  @@index([fromLocationId])
+  @@index([toLocationId])
+}
+
+// ================================
+// DEPRECIATION BATCHES
+// ================================
+
+model DepreciationBatch {
+  id          String @id @default(cuid())
+  batchNumber String @unique
+
+  source DepreciationBatchSource
+  status DepreciationBatchStatus @default(COMPLETED)
+
+  totalAssets      Int @default(0)
+  successfulAssets Int @default(0)
+  failedAssets     Int @default(0)
+
+  notes String?
+
+  createdById String
+  createdBy   User   @relation("DepreciationBatchCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  records AssetDepreciationRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdById])
+  @@index([createdAt])
+  @@index([status])
+}
+
+// ================================
+// ASSET DEPRECIATION RECORDS
+// ================================
+
+model AssetDepreciationRecord {
+  id String @id @default(cuid())
+
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  // First day of the depreciation month
+  period DateTime @db.Date
+
+  depreciationAmount      Decimal @db.Decimal(18, 2)
+  accumulatedDepreciation Decimal @db.Decimal(18, 2)
+  bookValue               Decimal @db.Decimal(18, 2)
+
+  currency String @default("TZS")
+
+  batchId String?
+  batch   DepreciationBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  // Prevent duplicate depreciation for one asset in one month
+  @@unique([assetId, period])
+  @@index([assetId])
+  @@index([period])
+  @@index([batchId])
+}
+
+// ================================
+// STOCKTAKING EXERCISE
+// ================================
+
+model StocktakingExercise {
+  id          String  @id @default(cuid())
+  exerciseNo  String  @unique
+  title       String
+  description String?
+
+  status StocktakingStatus @default(DRAFT)
+
+  startDate DateTime
+  endDate   DateTime
+
+  createdById String
+  createdBy   User   @relation("StocktakingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  assignments   StocktakingAssignment[]
+  verifications StocktakingVerification[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  completedAt DateTime?
+
+  @@index([status])
+  @@index([startDate, endDate])
+  @@index([createdById])
+}
+
+// ================================
+// STOCKTAKING INSPECTOR ASSIGNMENT
+// ================================
+
+model StocktakingAssignment {
+  id String @id @default(cuid())
+
+  exerciseId String
+  exercise   StocktakingExercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  inspectorId String
+  inspector   User   @relation("StocktakingInspector", fields: [inspectorId], references: [id], onDelete: Restrict)
+
+  // At least one scope should be selected by the API.
+  categoryId   String?
+  departmentId String?
+  locationId   String?
+
+  notes String?
+
+  assignedAt  DateTime  @default(now())
+  completedAt DateTime?
+  readAt      DateTime?
+
+  verifications StocktakingVerification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([exerciseId])
+  @@index([inspectorId])
+  @@index([categoryId])
+  @@index([departmentId])
+  @@index([locationId])
+}
+
+// ================================
+// STOCKTAKING VERIFICATION
+// ================================
+
+model StocktakingVerification {
+  id String @id @default(cuid())
+
+  exerciseId String
+  exercise   StocktakingExercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  assignmentId String
+  assignment   StocktakingAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+
+  assetId String?
+  asset   Asset?  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  // One-to-one opposite side of the registration request relation.
+  registrationRequest AssetRegistrationRequest? @relation("StocktakingRegistrationRequest")
+
+  status StocktakingVerificationStatus
+
+  // Physical inspection findings
+  observedCondition AssetCondition?
+  observedAssetCode String?
+  observedName      String?
+  observedLocation  String?
+  notes             String?
+
+  // Snapshot of asset information at verification time
+  expectedSnapshot Json?
+  observedSnapshot Json?
+
+  reconciliation StocktakingReconciliation?
+
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  stocktakingReviews StocktakingReview[]
+
+  @@unique([exerciseId, assetId])
+  @@index([exerciseId])
+  @@index([assignmentId])
+  @@index([assetId])
+  @@index([status])
+}
+
+// ================================
+// STOCKTAKING HEAD CUSTODIAN REVIEW
+// ================================
+
+model StocktakingReview {
+  id String @id @default(cuid())
+
+  verificationId String
+  verification   StocktakingVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict)
+
+  reviewedById String
+  reviewedBy   User   @relation("StocktakingReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  decision StocktakingReviewDecision
+  notes    String?
+
+  reviewedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([verificationId])
+  @@index([reviewedById])
+  @@index([decision])
+}
+
+// ================================
+// STOCKTAKING RECONCILIATION RECORD
+// ================================
+
+model StocktakingReconciliation {
+  id String @id @default(cuid())
+
+  verificationId String                  @unique
+  verification   StocktakingVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict)
+
+  assetId String?
+  asset   Asset?  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  status StocktakingReconciliationStatus
+
+  // Exact register values before reconciliation
+  beforeSnapshot Json?
+
+  // Exact values approved by Admin
+  afterSnapshot Json?
+
+  // Admin decision and audit details
+  notes String?
+
+  approvedById String
+  approvedBy   User   @relation("StocktakingReconciliationApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+
+  approvedAt DateTime  @default(now())
+  appliedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([status])
+  @@index([approvedById])
+  @@index([approvedAt])
+}
