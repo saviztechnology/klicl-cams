@@ -176,11 +176,7 @@ console.log("[LOGIN] Redirecting to:", destination);
       <section className="relative z-30 pointer-events-auto flex min-h-screen items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md">
           <div className="mb-10 text-center lg:hidden">
-            <img
-              src="/klicl-logo.png"
-              alt="KLICL Logo"
-              className="mx-auto mb-5 h-16 w-auto object-contain"
-            />
+            
 
             <h1 className="text-2xl font-bold tracking-wider text-[#172536]">
               KLICL CAMS
@@ -321,3 +317,4 @@ console.log("[LOGIN] Redirecting to:", destination);
     </main>
   );
 }
+
