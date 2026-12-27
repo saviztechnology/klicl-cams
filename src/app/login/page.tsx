@@ -175,17 +175,23 @@ console.log("[LOGIN] Redirecting to:", destination);
       {/* RIGHT PANEL */}
       <section className="relative z-30 pointer-events-auto flex min-h-screen items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md">
-          <div className="mb-10 text-center lg:hidden">
-            
+          <div className="mb-10 flex items-center gap-3 lg:hidden">
+  <img
+    src="/klicl-logo.png"
+    alt="KLICL Logo"
+    className="h-12 w-auto max-w-[72px] object-contain"
+  />
 
-            <h1 className="text-2xl font-bold tracking-wider text-[#172536]">
-              KLICL CAMS
-            </h1>
+  <div>
+    <h1 className="text-xl font-bold tracking-wider text-[#172536]">
+      KLICL CAMS
+    </h1>
 
-            <p className="mt-2 text-xs tracking-widest text-gray-500">
-              ASSET MANAGEMENT SYSTEM
-            </p>
-          </div>
+    <p className="mt-1 text-[10px] tracking-widest text-gray-500">
+      ASSET MANAGEMENT SYSTEM
+    </p>
+  </div>
+</div>
 
           <div className="mb-9">
             <p className="mb-3 text-xs font-bold tracking-[0.25em] text-[#a77c49]">
