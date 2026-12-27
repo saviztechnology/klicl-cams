@@ -469,7 +469,7 @@ export default function AdminHomePage() {
         <div className="flex h-[86px] shrink-0 items-center gap-3 border-b border-white/10 px-6">
           <div className="relative h-12 w-14 shrink-0">
             <Image
-              src="/klicl-logo.png"
+              src="/klicl-logo-transparent.png"
               alt="KLICL Logo"
               fill
               sizes="56px"
@@ -587,17 +587,6 @@ export default function AdminHomePage() {
               <Menu size={24} />
             </button>
 
-            <div className="flex items-center gap-3">
-  <div className="relative h-18 w-22 shrink-0">
-  <Image
-    src="/klicl-logo.png"
-    alt="KLICL Logo"
-    fill
-    sizes="92px"
-    className="object-contain"
-  />
-</div>
-</div>
           </div>
 
           <div className="flex items-center gap-3">

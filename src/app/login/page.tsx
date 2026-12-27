@@ -121,7 +121,7 @@ console.log("[LOGIN] Redirecting to:", destination);
 
         <div className="relative z-10 flex items-center gap-4">
           <img
-            src="/klicl-logo.png"
+            src="/klicl-logo-transparent.png"
             alt="KLICL Logo"
             className="h-16 w-auto object-contain"
           />
@@ -177,7 +177,7 @@ console.log("[LOGIN] Redirecting to:", destination);
         <div className="w-full max-w-md">
           <div className="mb-10 flex items-center gap-3 lg:hidden">
   <img
-    src="/klicl-logo.png"
+    src="/klicl-logo-transparent.png"
     alt="KLICL Logo"
     className="h-12 w-auto max-w-[72px] object-contain"
   />

@@ -31,9 +31,6 @@ export default function RootLayout({
     >
       <body className="relative min-h-full flex flex-col">
         <Providers>
-          <div aria-hidden="true" className="klicl-watermark">
-            <img src="/klicl-logo.png" alt="" />
-          </div>
 
           <div className="relative z-10 flex min-h-full flex-1 flex-col">
             {children}

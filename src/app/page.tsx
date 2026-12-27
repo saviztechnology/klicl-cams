@@ -533,7 +533,7 @@ const custodianChartData = (
         <div className="relative flex shrink-0 flex-col items-center border-b border-white/10 px-5 pb-6 pt-6">
           <div className="relative h-[76px] w-full max-w-[190px]">
             <Image
-              src="/klicl-logo.png"
+              src="/klicl-logo-transparent.png"
               alt="KLICL Logo"
               fill
               sizes="190px"
